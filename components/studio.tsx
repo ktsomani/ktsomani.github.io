@@ -371,8 +371,11 @@ export default function Studio() {
         </div>
       </section>
       <section className="log-section" id="crawl-log">
+        {API_BASE ? <LiveInspector /> : null}
         <div className="log-heading reveal">
-          <p className="section-no">03 / GET /crawl.log · 200</p>
+          <p className="section-no">
+            {API_BASE ? "03.1" : "03"} / GET /crawl.log · 200
+          </p>
           <h2>
             Straight from
             <br />
@@ -392,7 +395,6 @@ export default function Studio() {
             </li>
           ))}
         </ol>
-        {API_BASE ? <LiveInspector /> : null}
       </section>
       <section className="process-section">
         <div className="process-header reveal">

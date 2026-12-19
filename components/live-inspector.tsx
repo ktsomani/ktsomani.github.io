@@ -262,7 +262,7 @@ export function LiveInspector() {
     <div className="inspector" id="inspector">
       <div className="inspector-head">
         <div>
-          <p className="section-no">03.1 / GET /api/inspect · live</p>
+          <p className="section-no">03 / GET /api/inspect · live</p>
           <h3>Run it yourself.</h3>
           <p>
             Point web-kernel at one URL. Each stage streams back as it happens,
