@@ -55,7 +55,8 @@ const projects = [
     name: "dst-kv",
     url: "https://github.com/ktsomani/dst-kv",
     stack: "RUST · RAFT · DETERMINISTIC SIMULATION",
-    summary: "A sans-I/O Raft key-value store tested by deterministic simulation.",
+    summary:
+      "A sans-I/O Raft key-value store tested by deterministic simulation.",
     facts: [
       "Seeded fault injection: the same seed replays the same run",
       "Per-key linearizability checking",
@@ -74,15 +75,30 @@ const projects = [
 
 // Every line is a measured result from web-kernel's README (toscrape.com runs).
 const crawlLog: [string, string, string][] = [
-  ["404", "GET books.toscrape.com/robots.txt", "no robots.txt: allowed (RFC 9309)"],
-  ["200", "GET books.toscrape.com/", "OK_HTML · then 1 s before the next request"],
-  ["200", "GET quotes.toscrape.com/js/", "NEEDS_JS · 79 chars, rendered to 1,485"],
+  [
+    "404",
+    "GET books.toscrape.com/robots.txt",
+    "no robots.txt: allowed (RFC 9309)",
+  ],
+  [
+    "200",
+    "GET books.toscrape.com/",
+    "OK_HTML · then 1 s before the next request",
+  ],
+  [
+    "200",
+    "GET quotes.toscrape.com/js/",
+    "NEEDS_JS · 79 chars, rendered to 1,485",
+  ],
   ["304", "GET books.toscrape.com/ (re-crawl)", "72 of 72 pages: Not Modified"],
-  ["200", "GET quotes.toscrape.com/ (re-crawl)", "no validators · SimHash: 39 of 39 unchanged"],
+  [
+    "200",
+    "GET quotes.toscrape.com/ (re-crawl)",
+    "no validators · SimHash: 39 of 39 unchanged",
+  ],
 ];
 
 const nav = [
-  ...(API_BASE ? [["Live demo", "inspector"]] : []),
   ["Work", "work"],
   ["Crawl log", "crawl-log"],
   ["How I work", "approach"],
@@ -151,7 +167,9 @@ export default function Studio() {
           </SheetTrigger>
           <SheetContent>
             <SheetTitle>Hi, I’m Kartik.</SheetTitle>
-            <SheetDescription>I build crawlers with good manners.</SheetDescription>
+            <SheetDescription>
+              I build crawlers with good manners.
+            </SheetDescription>
             <nav className="mobile-links">
               {[...nav, ["GitHub", GITHUB]].map(([label, id]) => (
                 <a
@@ -170,87 +188,85 @@ export default function Studio() {
           </SheetContent>
         </Sheet>
       </header>
-      <section className="hero">
-        <div className="hero-copy">
-          <p className="eyebrow">
-            <span /> SYSTEMS & WEB-CRAWLING ENGINEER
-          </p>
-          <h1>
-            Crawlers
-            <br />
-            with good
-            <br />
-            <span>manners.</span>
-          </h1>
-          <div className="hero-bottom">
-            <p>
-              I’m Kartik. I build crawl frontiers,
-              <br />
-              renderers and consensus you can
-              <br />
-              test, then measure them for real.
+      {API_BASE ? (
+        <LiveInspector />
+      ) : (
+        <section className="hero">
+          <div className="hero-copy">
+            <p className="eyebrow">
+              <span /> SYSTEMS & WEB-CRAWLING ENGINEER
             </p>
-            <a href="#work" className="circle-link" aria-label="See the work">
-              <ArrowDown size={29} />
-            </a>
-          </div>
-          {API_BASE ? (
-            <a href="#inspector" className="hero-try">
-              <b>GET</b> /api/inspect · run the crawler live
-              <ArrowDown size={14} />
-            </a>
-          ) : null}
-        </div>
-        <div
-          className="hero-art"
-          aria-label="Two risograph-style posters about polite web crawling"
-        >
-          <div className="hero-poster back">
-            <Poster
-              art="graph"
-              ink="#3345bb"
-              second="#df482f"
-              id="hero-back"
-              top="FOLLOW"
-              bottom="THE LINKS."
-              caption="KTSOMANI / A CRAWL PATH THROUGH THE LINK GRAPH"
-              label="Follow the links: a link graph with one crawl path picked out"
-            />
-          </div>
-          <div className="hero-poster front">
-            <Poster
-              art="web"
-              ink="#df482f"
-              second="#3345bb"
-              id="hero-front"
-              offset={6}
-              top="BE NICE"
-              bottom="TO HOSTS."
-              caption="KTSOMANI / ONE REQUEST PER HOST PER SECOND"
-              label="Be nice to hosts: a spider waiting politely on its web"
-            />
-          </div>
-          <div className="round-stamp">
-            2K
-            <br />
-            <span>
-              DOMAINS
+            <h1>
+              Crawlers
               <br />
-              CRAWLED
+              with good
+              <br />
+              <span>manners.</span>
+            </h1>
+            <div className="hero-bottom">
+              <p>
+                I’m Kartik. I build crawl frontiers,
+                <br />
+                renderers and consensus you can
+                <br />
+                test, then measure them for real.
+              </p>
+              <a href="#work" className="circle-link" aria-label="See the work">
+                <ArrowDown size={29} />
+              </a>
+            </div>
+          </div>
+          <div
+            className="hero-art"
+            aria-label="Two risograph-style posters about polite web crawling"
+          >
+            <div className="hero-poster back">
+              <Poster
+                art="graph"
+                ink="#3345bb"
+                second="#df482f"
+                id="hero-back"
+                top="FOLLOW"
+                bottom="THE LINKS."
+                caption="KTSOMANI / A CRAWL PATH THROUGH THE LINK GRAPH"
+                label="Follow the links: a link graph with one crawl path picked out"
+              />
+            </div>
+            <div className="hero-poster front">
+              <Poster
+                art="web"
+                ink="#df482f"
+                second="#3345bb"
+                id="hero-front"
+                offset={6}
+                top="BE NICE"
+                bottom="TO HOSTS."
+                caption="KTSOMANI / ONE REQUEST PER HOST PER SECOND"
+                label="Be nice to hosts: a spider waiting politely on its web"
+              />
+            </div>
+            <div className="round-stamp">
+              2K
+              <br />
+              <span>
+                DOMAINS
+                <br />
+                CRAWLED
+              </span>
+            </div>
+            <span className="scribble">
+              1 request/s per host.
+              <ArrowDownLeft size={32} />
             </span>
           </div>
-          <span className="scribble">
-            1 request/s per host.
-            <ArrowDownLeft size={32} />
-          </span>
-        </div>
-        <div className="hero-caption">
-          <span>USER-AGENT: KTSOMANI/1.0 (+GITHUB.COM/KTSOMANI)</span>
-          <span>
-            FOLLOW THE LINKS <ArrowDown size={12} />
-          </span>
-        </div>
-      </section>
+          <div className="hero-caption">
+            <span>USER-AGENT: KTSOMANI/1.0 (+GITHUB.COM/KTSOMANI)</span>
+            <span>
+              FOLLOW THE LINKS <ArrowDown size={12} />
+            </span>
+          </div>
+        </section>
+      )}
       <div className="ticker" aria-label="Fetch. Parse. Be polite.">
         <Button
           variant="unstyled"
@@ -279,7 +295,6 @@ export default function Studio() {
           ))}
         </div>
       </div>
-      {API_BASE ? <LiveInspector /> : null}
       <section className="manifesto reveal" id="approach">
         <span className="section-no">01 / GET /how-i-work · 200</span>
         <div>
@@ -381,11 +396,14 @@ export default function Studio() {
             the crawl log.
           </h2>
           <p>
-            Real lines from web-kernel’s two crawls of the toscrape.com
-            sandbox, a site built for crawler practice, on 18 Dec 2026.
+            Real lines from web-kernel’s two crawls of the toscrape.com sandbox,
+            a site built for crawler practice, on 18 Dec 2026.
           </p>
         </div>
-        <ol className="crawl-log reveal" aria-label="Excerpt of web-kernel's crawl log">
+        <ol
+          className="crawl-log reveal"
+          aria-label="Excerpt of web-kernel's crawl log"
+        >
           {crawlLog.map(([code, request, note]) => (
             <li key={request}>
               <span className={`log-code log-${code[0]}xx`}>{code}</span>
@@ -524,10 +542,7 @@ export default function Studio() {
               "Does your crawler respect site owners?",
               "Yes. It follows robots.txt (RFC 9309) and noindex, keeps one request in flight per host, and backs off on 429/503 responses and on bot walls, which it records and never tries to get past. Requests can be signed with Web Bot Auth.",
             ],
-            [
-              "How do I reach you?",
-              "Through GitHub: github.com/ktsomani.",
-            ],
+            ["How do I reach you?", "Through GitHub: github.com/ktsomani."],
           ].map(([q, a], i) => (
             <AccordionItem key={q} value={`q-${i}`}>
               <AccordionTrigger>{q}</AccordionTrigger>

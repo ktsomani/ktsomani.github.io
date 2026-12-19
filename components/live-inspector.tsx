@@ -258,90 +258,129 @@ export function LiveInspector() {
     void inspect(input);
   };
 
+  const status =
+    health.state === "checking"
+      ? "checking API"
+      : health.state === "online"
+        ? `API online${health.cdp === undefined ? "" : health.cdp ? " · CDP on" : " · CDP off"}`
+        : "API offline";
+  const finishedOk =
+    run?.end?.kind === "done" && str(run.end.data.outcome) === "ok";
+
   return (
-    <section className="inspect-section" id="inspector">
-      <div className="inspector">
-        <div className="inspector-grid">
-          <div className="inspector-side">
-            <div className="inspector-head">
-              <div>
-                <p className="section-no">00 / GET /api/inspect · live</p>
-                <h3>Run it yourself.</h3>
-                <p>
-                  Point web-kernel at one URL. Each stage streams back as it
-                  happens, from a real server: robots.txt first, a signed
-                  request, then what the frontier and extractor make of the
-                  page.
-                </p>
-              </div>
-              <span className={`api-status api-${health.state}`} role="status">
-                <i aria-hidden="true" />
-                {health.state === "checking"
-                  ? "checking API"
-                  : health.state === "online"
-                    ? `API online${health.cdp === undefined ? "" : health.cdp ? " · CDP on" : " · CDP off"}`
-                    : "API offline"}
-              </span>
-            </div>
-
-            <form className="request-bar" onSubmit={onSubmit}>
-              <span className="method" aria-hidden="true">
-                GET
-              </span>
-              <label className="sr-only" htmlFor="inspect-url">
-                URL to inspect
-              </label>
-              <input
-                id="inspect-url"
-                type="text"
-                inputMode="url"
-                autoComplete="off"
-                autoCapitalize="off"
-                spellCheck={false}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="https://example.com/"
-              />
-              <button type="submit" className="button">
-                {run?.running ? "Inspecting…" : "Inspect"}
-              </button>
-            </form>
-
-            <div className="presets" aria-label="Try one of these">
-              {PRESETS.map((p) => (
-                <button
-                  key={p.url}
-                  type="button"
-                  className={`preset${p.note === "SSRF test" ? " preset-alert" : ""}`}
-                  onClick={() => {
-                    setInput(p.url);
-                    void inspect(p.url);
-                  }}
-                >
-                  {p.label} <span>{p.note}</span>
-                </button>
-              ))}
-            </div>
-
-            {run ? <Outcome run={run} /> : null}
-          </div>
-
-          <div className="inspector-main" aria-live="polite">
-            <p className="timeline-head">
-              <span>Stages</span>
-              <span>{run ? run.target : "Pick a preset or enter a URL."}</span>
-            </p>
-            <Timeline run={run} />
-          </div>
+    <section className="search-hero" id="inspector">
+      <div className="search-top">
+        <div className="round-stamp search-stamp" aria-hidden="true">
+          2K
+          <br />
+          <span>
+            DOMAINS
+            <br />
+            CRAWLED
+          </span>
         </div>
+        <p className="eyebrow">
+          <span /> SYSTEMS & WEB-CRAWLING ENGINEER
+        </p>
+        <h1>
+          Crawl any URL,
+          <br />
+          <span>politely.</span>
+        </h1>
+        <p className="search-lede">
+          I’m Kartik. This is web-kernel, my crawler, running live. Give it a
+          URL: it reads robots.txt, signs the request, fetches once, and shows
+          what its frontier and extractor make of the page.
+        </p>
 
-        {run?.end?.kind === "done" && str(run.end.data.outcome) === "ok" ? (
-          <Metrics run={run} />
-        ) : null}
+        <form className="request-bar request-bar-lg" onSubmit={onSubmit}>
+          <span className="method" aria-hidden="true">
+            GET
+          </span>
+          <label className="sr-only" htmlFor="inspect-url">
+            URL to inspect
+          </label>
+          <input
+            id="inspect-url"
+            type="text"
+            inputMode="url"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="https://example.com/"
+          />
+          <button type="submit" className="button">
+            {run?.running ? "Crawling…" : "Crawl"}
+          </button>
+        </form>
+
+        <div className="search-meta">
+          <div className="presets" aria-label="Try one of these">
+            {PRESETS.map((p) => (
+              <button
+                key={p.url}
+                type="button"
+                className={`preset${p.note === "SSRF test" ? " preset-alert" : ""}`}
+                onClick={() => {
+                  setInput(p.url);
+                  void inspect(p.url);
+                }}
+              >
+                {p.label} <span>{p.note}</span>
+              </button>
+            ))}
+          </div>
+          <span className={`api-status api-${health.state}`} role="status">
+            <i aria-hidden="true" />
+            {status}
+          </span>
+        </div>
       </div>
+
+      {run ? (
+        <div className="inspector search-results" aria-live="polite">
+          <div className="results-grid">
+            <div className="results-main">
+              <p className="timeline-head">
+                <span>GET /api/inspect · live</span>
+                <span>{run.target}</span>
+              </p>
+              <Timeline run={run} />
+            </div>
+            <aside className="results-aside">
+              <Outcome run={run} />
+              {finishedOk ? <Metrics run={run} /> : null}
+              {!finishedOk && !run.end && !run.failure ? (
+                <p className="results-wait">Streaming stages…</p>
+              ) : null}
+            </aside>
+          </div>
+          {finishedOk ? <Preview run={run} /> : null}
+        </div>
+      ) : (
+        <ol className="pipeline" aria-label="What happens when you press Crawl">
+          {STAGES.map(([key, label], i) => (
+            <li key={key}>
+              <b>{String(i + 1).padStart(2, "0")}</b> {label}
+              <span>{PIPELINE_NOTES[key]}</span>
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }
+
+const PIPELINE_NOTES: Record<Stage, string> = {
+  validation: "url_norm + SSRF guard",
+  robots: "RFC 9309 rules",
+  signature: "RFC 9421, Ed25519",
+  fetch: "pinned, timed, ≤3 hops",
+  frontier: "dedup, trap filter",
+  extract: "clean text",
+};
 
 /** Failure, polite stop / SSRF callout and cache note: the left column. */
 function Outcome({ run }: { run: Run }) {
@@ -754,7 +793,6 @@ function Metrics({ run }: { run: Run }) {
   const x = run.stages.extract ?? {};
   const t = obj(f.timing);
   const end = run.end?.data ?? {};
-  const sample = list(fr.sample).map(str);
   const ratio = num(x.signal_ratio);
   const cells: [string, string][] = [
     ["HTTP", str(f.status)],
@@ -778,6 +816,16 @@ function Metrics({ run }: { run: Run }) {
           </div>
         ))}
       </dl>
+    </>
+  );
+}
+
+function Preview({ run }: { run: Run }) {
+  const fr = run.stages.frontier ?? {};
+  const x = run.stages.extract ?? {};
+  const sample = list(fr.sample).map(str);
+  return (
+    <>
       <Tabs defaultValue="text" className="inspect-tabs">
         <TabsList>
           <TabsTrigger value="text">Clean text</TabsTrigger>
