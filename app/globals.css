@@ -2069,17 +2069,16 @@ main[data-paused="true"] .art-two > div {
 }
 .metrics {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
   margin: 24px 0 0;
   border: 1px solid var(--ink);
+  background: var(--line);
 }
 .metrics > div {
   min-width: 0;
   padding: 12px 14px;
-  border-left: 1px solid var(--line);
-}
-.metrics > div:first-child {
-  border-left: 0;
+  background: var(--paper);
 }
 .metrics dt {
   font: 700 9px/1.4 var(--mono);
@@ -2121,13 +2120,10 @@ main[data-paused="true"] .art-two > div {
 }
 @media (max-width: 1000px) {
   .metrics {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .metrics > div:nth-child(3n + 1) {
-    border-left: 0;
-  }
-  .metrics > div:nth-child(n + 4) {
-    border-top: 1px solid var(--line);
+  .metrics > div:last-child {
+    grid-column: span 2;
   }
 }
 @media (max-width: 700px) {
@@ -2155,17 +2151,6 @@ main[data-paused="true"] .art-two > div {
   .metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .metrics > div,
-  .metrics > div:nth-child(3n + 1) {
-    border-left: 1px solid var(--line);
-    border-top: 1px solid var(--line);
-  }
-  .metrics > div:nth-child(odd) {
-    border-left: 0;
-  }
-  .metrics > div:nth-child(-n + 2) {
-    border-top: 0;
-  }
   .sig-drawer dl,
   .callout dl {
     grid-template-columns: minmax(0, 1fr);
@@ -2183,5 +2168,57 @@ main[data-paused="true"] .art-two > div {
   .stage-running .stage-dot {
     animation: none;
     background: var(--cobalt);
+  }
+}
+
+.cache-note {
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border: 1px dashed var(--cobalt);
+  color: var(--cobalt);
+  font: 600 11px/1.5 var(--mono);
+}
+.timing {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1px;
+  max-width: 520px;
+  margin: 8px 0 0;
+  border: 1px solid var(--line);
+  background: var(--line);
+}
+.timing > div {
+  padding: 5px 8px;
+  background: #fffbea;
+}
+.timing dt {
+  font: 700 9px/1.4 var(--mono);
+  letter-spacing: 0.6px;
+  opacity: 0.7;
+}
+.timing dd {
+  margin: 0;
+  font: 600 12px/1.4 var(--mono);
+}
+.hop-list,
+.trap-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.trap-list {
+  list-style: square;
+}
+.trap-list span {
+  opacity: 0.7;
+}
+@media (max-width: 700px) {
+  .timing {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .timing > div:last-child {
+    grid-column: span 2;
   }
 }

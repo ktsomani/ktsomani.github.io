@@ -5,7 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 /**
  * Where web-kernel's inspect API lives. Set NEXT_PUBLIC_API_BASE at build
- * time; `next dev` falls back to a local `drum-frontier serve`. With no API
+ * time; `next dev` falls back to a local `web-kernel serve`. With no API
  * configured the inspector does not render at all: it never fakes a crawl.
  */
 export const API_BASE = (
@@ -38,8 +38,8 @@ const PRESETS = [
   { url: "http://127.0.0.1/", label: "127.0.0.1", note: "SSRF test" },
 ];
 
-/** The client gives up if the stream has not finished by then. */
-const CLIENT_TIMEOUT_MS = 35_000;
+/** The server stops an inspection at 8 s; the client allows for slow links. */
+const CLIENT_TIMEOUT_MS = 20_000;
 
 // Loose shape of the server's JSON; every field is optional on the wire.
 type Data = Record<string, unknown> & {
@@ -52,18 +52,25 @@ type Failure = {
   message: string;
 };
 
+/** How the stream ended: `done`, or a structured `error { code, message }`. */
+type End = { kind: "done" | "error"; data: Data };
+
 type Run = {
   target: string;
   stages: Partial<Record<Stage, Data>>;
-  done: Data | null;
-  streamError: Data | null;
+  end: End | null;
   failure: Failure | null;
   running: boolean;
 };
 
+type Health = { state: "checking" | "online" | "offline"; cdp?: boolean };
+
 const str = (v: unknown) =>
   typeof v === "string" ? v : v == null ? "" : String(v);
 const num = (v: unknown) => (typeof v === "number" ? v : undefined);
+const obj = (v: unknown) =>
+  v && typeof v === "object" && !Array.isArray(v) ? (v as Data) : {};
+const list = (v: unknown) => (Array.isArray(v) ? (v as unknown[]) : []);
 const bytes = (v: unknown) => {
   const n = num(v);
   if (n === undefined) return "–";
@@ -71,6 +78,7 @@ const bytes = (v: unknown) => {
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
   return `${(n / 1024 / 1024).toFixed(2)} MB`;
 };
+const ms = (v: unknown) => (num(v) === undefined ? "–" : `${num(v)} ms`);
 
 /** Parse one SSE block ("event: x\ndata: {...}"). */
 function parseBlock(block: string): [string, Data] | null {
@@ -92,9 +100,7 @@ function parseBlock(block: string): [string, Data] | null {
 export function LiveInspector() {
   const [input, setInput] = useState(PRESETS[0].url);
   const [run, setRun] = useState<Run | null>(null);
-  const [health, setHealth] = useState<"checking" | "online" | "offline">(
-    "checking",
-  );
+  const [health, setHealth] = useState<Health>({ state: "checking" });
   const ctrl = useRef<AbortController | null>(null);
 
   // Is the API up? A real request, shown as-is in the panel header.
@@ -102,8 +108,15 @@ export function LiveInspector() {
     const c = new AbortController();
     const t = setTimeout(() => c.abort(), 6000);
     fetch(`${API_BASE}/api/health`, { signal: c.signal, cache: "no-store" })
-      .then((r) => setHealth(r.ok ? "online" : "offline"))
-      .catch(() => setHealth("offline"))
+      .then(async (r) => {
+        const h = (await r.json().catch(() => ({}))) as Data;
+        setHealth(
+          r.ok && h.status === "ok"
+            ? { state: "online", cdp: h.cdp_enabled === true }
+            : { state: "offline" },
+        );
+      })
+      .catch(() => setHealth({ state: "offline" }))
       .finally(() => clearTimeout(t));
     return () => {
       clearTimeout(t);
@@ -125,15 +138,7 @@ export function LiveInspector() {
       timedOut = true;
       c.abort();
     }, CLIENT_TIMEOUT_MS);
-    const fresh: Run = {
-      target,
-      stages: {},
-      done: null,
-      streamError: null,
-      failure: null,
-      running: true,
-    };
-    setRun(fresh);
+    setRun({ target, stages: {}, end: null, failure: null, running: true });
     const update = (f: (r: Run) => Run) =>
       setRun((r) => (ctrl.current === c && r ? f(r) : r));
     const fail = (failure: Failure) =>
@@ -157,7 +162,7 @@ export function LiveInspector() {
           message: "The inspector did not answer in time.",
         });
       else if (!c.signal.aborted) {
-        setHealth("offline");
+        setHealth({ state: "offline" });
         fail({
           kind: "offline",
           message: `The inspect API at ${API_BASE} is unreachable right now, so nothing was crawled.`,
@@ -165,7 +170,7 @@ export function LiveInspector() {
       }
       return;
     }
-    setHealth("online");
+    setHealth((h) => ({ ...h, state: "online" }));
 
     if (!res.ok) {
       clearTimeout(timer);
@@ -214,11 +219,13 @@ export function LiveInspector() {
           const ev = parseBlock(block);
           if (!ev) continue;
           const [name, data] = ev;
-          if (name === "done") {
+          if (name === "done" || name === "error") {
             finished = true;
-            update((r) => ({ ...r, done: data, running: false }));
-          } else if (name === "error") {
-            update((r) => ({ ...r, streamError: data }));
+            update((r) => ({
+              ...r,
+              end: { kind: name, data },
+              running: false,
+            }));
           } else if (STAGES.some(([s]) => s === name)) {
             update((r) => ({ ...r, stages: { ...r.stages, [name]: data } }));
           }
@@ -263,12 +270,12 @@ export function LiveInspector() {
             the frontier and extractor make of the page.
           </p>
         </div>
-        <span className={`api-status api-${health}`} role="status">
+        <span className={`api-status api-${health.state}`} role="status">
           <i aria-hidden="true" />
-          {health === "checking"
+          {health.state === "checking"
             ? "checking API"
-            : health === "online"
-              ? "API online"
+            : health.state === "online"
+              ? `API online${health.cdp === undefined ? "" : health.cdp ? " · CDP on" : " · CDP off"}`
               : "API offline"}
         </span>
       </div>
@@ -322,16 +329,21 @@ export function LiveInspector() {
 }
 
 function RunView({ run }: { run: Run }) {
-  const { stages, done, failure, streamError } = run;
-  const outcome = str(done?.outcome);
-  const firstFailed = STAGES.findIndex(([s]) => stages[s]?.ok === false);
+  const { stages, end, failure } = run;
   const received = STAGES.filter(([s]) => stages[s]).length;
-  const stoppedAt = done || failure ? received : -1;
+  const finished = Boolean(end || failure);
+  const cached = end?.data.cached === true;
 
   return (
     <div className="inspect-run" aria-live="polite">
       {failure ? <FailureNote failure={failure} /> : null}
       <Callout run={run} />
+      {cached ? (
+        <p className="cache-note">
+          Replayed from the server’s 5-minute cache (inspected{" "}
+          {str(end?.data.cache_age_s)} s ago); the site was not contacted again.
+        </p>
+      ) : null}
 
       <ol className="timeline">
         {STAGES.map(([key, label], i) => {
@@ -339,8 +351,7 @@ function RunView({ run }: { run: Run }) {
           let state = "pending";
           if (d) state = d.ok === false ? "fail" : "ok";
           else if (run.running && i === received) state = "running";
-          else if (stoppedAt >= 0 && i >= stoppedAt) state = "skipped";
-          if (firstFailed >= 0 && i > firstFailed && !d) state = "skipped";
+          else if (finished) state = "skipped";
           return (
             <li key={key} className={`stage stage-${state}`}>
               <span className="stage-dot" aria-hidden="true" />
@@ -371,12 +382,9 @@ function RunView({ run }: { run: Run }) {
         })}
       </ol>
 
-      {streamError ? (
-        <p className="inspect-note">
-          <b>{str(streamError.stage)} failed:</b> {str(streamError.message)}
-        </p>
+      {end?.kind === "done" && str(end.data.outcome) === "ok" ? (
+        <Metrics run={run} />
       ) : null}
-      {outcome === "ok" ? <Metrics run={run} /> : null}
     </div>
   );
 }
@@ -407,75 +415,99 @@ function FailureNote({ failure }: { failure: Failure }) {
 }
 
 function Callout({ run }: { run: Run }) {
-  const { done, stages } = run;
-  if (!done) return null;
-  const outcome = str(done.outcome);
-  const v = stages.validation ?? {};
+  const { end, stages } = run;
+  if (!end) return null;
+  const d = end.data;
   const r = stages.robots ?? {};
-  if (outcome === "polite_stop") {
+  const f = stages.fetch ?? {};
+  const v = stages.validation ?? {};
+
+  if (end.kind === "done" && str(d.outcome) === "polite_stop") {
+    const atRedirect = str(d.at_redirect);
     return (
       <div className="callout callout-amber">
         <b>Polite stop</b>
         <p>
-          robots.txt does not allow this URL, so the crawler stopped before
-          requesting it.
+          {atRedirect
+            ? "The page redirected to a URL robots.txt does not allow, so the crawler stopped there."
+            : "robots.txt does not allow this URL, so the crawler stopped before requesting it."}
         </p>
         <dl>
           <dt>Matched rule</dt>
           <dd>
-            <code>{str(r.rule) || "–"}</code>
-            {r.group ? (
+            <code>{str(d.matched_rule) || str(r.matched_rule) || "–"}</code>
+            {d.group ? (
               <span>
                 {" "}
-                in group <code>User-agent: {str(r.group)}</code>
+                in group <code>User-agent: {str(d.group)}</code>
               </span>
             ) : null}
           </dd>
+          {atRedirect ? (
+            <>
+              <dt>Stopped at</dt>
+              <dd>
+                <code>{atRedirect}</code>
+              </dd>
+            </>
+          ) : null}
           <dt>Page requests sent</dt>
           <dd>
-            <code>{str(done.page_requests_sent ?? 0)}</code> (only{" "}
-            <code>
-              {new URL(str(r.robots_url) || "https://x/robots.txt").pathname}
-            </code>{" "}
-            was fetched)
+            <code>{str(d.page_requests_sent ?? 0)}</code>
+            {atRedirect ? null : (
+              <>
+                {" "}
+                (only <code>/robots.txt</code> was fetched)
+              </>
+            )}
           </dd>
         </dl>
       </div>
     );
   }
-  if (outcome === "ssrf_blocked") {
+  if (end.kind === "error" && str(d.code) === "ssrf_blocked") {
+    // The guard fired on the URL itself or on a redirect hop.
+    const where = f.address ? f : v;
     return (
       <div className="callout callout-red">
         <b>SSRF blocked</b>
-        <p>{str(v.message)}</p>
+        <p>{str(d.message)}</p>
         <dl>
           <dt>Resolved address</dt>
           <dd>
-            <code>{str(v.address)}</code> ({str(v.address_kind)})
+            <code>{str(where.address)}</code> ({str(where.address_kind)})
           </dd>
-          <dt>Requests sent</dt>
+          <dt>Page requests sent</dt>
           <dd>
-            <code>0</code>, not even robots.txt
+            <code>{str(d.page_requests_sent ?? 0)}</code>
+            {d.redirect_to
+              ? ", then the redirect was refused"
+              : ", not even robots.txt"}
           </dd>
         </dl>
       </div>
     );
   }
-  const notes: Record<string, string> = {
-    cooldown: str(v.message),
-    invalid: str(v.message),
-    redirect: `HTTP ${str(done.status)} to ${str(done.location)}. ${str(done.message)}`,
-    not_html: `The page is ${str(done.content_type) || "not HTML"}; the extractor only reads HTML.`,
-    timeout: "The server stopped this inspection at its time limit.",
-    error: "The inspection failed; see the stage above.",
-  };
-  if (!notes[outcome]) return null;
-  return (
-    <div className="callout callout-ink">
-      <b>{outcome.replace("_", " ")}</b>
-      <p>{notes[outcome]}</p>
-    </div>
-  );
+  if (end.kind === "error") {
+    return (
+      <div className="callout callout-ink">
+        <b>{str(d.code).replace(/_/g, " ")}</b>
+        <p>{str(d.message)}</p>
+      </div>
+    );
+  }
+  if (str(d.outcome) === "not_html") {
+    return (
+      <div className="callout callout-ink">
+        <b>Not HTML</b>
+        <p>
+          The page is {str(d.content_type) || "not HTML"}; the extractor only
+          reads HTML.
+        </p>
+      </div>
+    );
+  }
+  return null;
 }
 
 function StageDetail({ stage, d }: { stage: Stage; d: Data }) {
@@ -486,28 +518,24 @@ function StageDetail({ stage, d }: { stage: Stage; d: Data }) {
       ) : (
         <p className="stage-line">
           <code>{str(d.normalized)}</code> → <code>{str(d.resolved_ip)}</code> ·
-          DRUM bucket{" "}
-          <code>
-            {str(d.drum_bucket)}/{str(d.drum_buckets)}
-          </code>{" "}
-          · key <code>{str(d.key)}</code>
+          DNS {ms(d.dns_ms)} · SSRF check <b className="ok">passed</b> · key{" "}
+          <code>{str(d.key)}</code>
         </p>
       );
     case "robots":
       return (
         <p className="stage-line">
           <code>
-            GET /robots.txt →{" "}
-            {d.robots_status == null ? "unreachable" : str(d.robots_status)}
+            GET /robots.txt → {d.status == null ? "unreachable" : str(d.status)}
           </code>{" "}
           ·{" "}
           <b className={d.allowed ? "ok" : "no"}>
             {d.allowed ? "allowed" : "disallowed"}
           </b>
-          {d.rule ? (
+          {d.matched_rule ? (
             <>
               {" "}
-              by <code>{str(d.rule)}</code>
+              by <code>{str(d.matched_rule)}</code>
             </>
           ) : null}
           {d.group ? (
@@ -516,7 +544,10 @@ function StageDetail({ stage, d }: { stage: Stage; d: Data }) {
               (<code>User-agent: {str(d.group)}</code>)
             </>
           ) : null}
-          {d.rule ? null : <> · {str(d.note)}</>}
+          {d.crawl_delay != null ? (
+            <> · Crawl-delay {str(d.crawl_delay)} s</>
+          ) : null}
+          {d.matched_rule ? null : <> · {str(d.note)}</>}
         </p>
       );
     case "signature":
@@ -524,7 +555,7 @@ function StageDetail({ stage, d }: { stage: Stage; d: Data }) {
         <details className="sig-drawer">
           <summary>
             RFC 9421 signature · keyid <code>{str(d.keyid).slice(0, 16)}…</code>
-            {d.verified ? (
+            {d.verified_locally ? (
               <span className="verified">
                 <ShieldCheck size={13} aria-hidden="true" /> verified
               </span>
@@ -555,8 +586,8 @@ function StageDetail({ stage, d }: { stage: Stage; d: Data }) {
             </dd>
           </dl>
           <p className="stage-line">
-            Verified by re-checking the signature against the public key before
-            the request went out
+            Verified on the server against the public key before the request
+            went out
             {d.web_bot_auth_conformant
               ? "; the parameters match the Web Bot Auth draft."
               : "."}
@@ -566,49 +597,159 @@ function StageDetail({ stage, d }: { stage: Stage; d: Data }) {
         <p className="stage-line">Unsigned: {str(d.message)}</p>
       );
     case "fetch":
+      return <FetchDetail d={d} />;
+    case "frontier": {
+      const traps = list(d.trap_samples).map(obj);
       return (
-        <p className="stage-line">
-          <code>HTTP {str(d.status)}</code> · TTFB {str(d.ttfb_ms)} ms ·{" "}
-          {str(d.content_type) || "no content-type"} · {bytes(d.raw_bytes)}
-          {d.truncated ? " (capped)" : ""}
-        </p>
+        <>
+          <p className="stage-line">
+            {str(d.links_found)} links → {str(d.unique_links)} unique ·{" "}
+            {str(d.internal)} same-site · {str(d.external)} external ·{" "}
+            <b className={num(d.trap_dropped) ? "no" : undefined}>
+              {str(d.trap_dropped)} trap URLs dropped
+            </b>{" "}
+            · DRUM bucket{" "}
+            <code>
+              {str(d.drum_bucket)}/{str(d.drum_buckets)}
+            </code>
+            {d.nofollow ? " · nofollow: links not followed" : ""}
+          </p>
+          {traps.length ? (
+            <ul className="trap-list">
+              {traps.map((t) => (
+                <li key={str(t.url)}>
+                  <code>{str(t.url)}</code> <span>{str(t.reason)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
       );
-    case "frontier":
-      return (
-        <p className="stage-line">
-          {str(d.links_found)} links → {str(d.unique_links)} unique ·{" "}
-          {str(d.internal)} same-site · {str(d.external)} external ·{" "}
-          <b className="no">{str(d.trap_dropped)} trap URLs dropped</b>
-        </p>
-      );
+    }
     case "extract":
       return (
         <p className="stage-line">
           <code>{str(d.class)}</code>
-          {d.title ? <> · “{str(d.title)}”</> : null} · {str(d.text_chars)}{" "}
-          chars of text
+          {d.title ? <> · “{str(d.title)}”</> : null} ·{" "}
+          {bytes(d.extracted_bytes)} of text from{" "}
+          {d.source === "cdp" ? "the rendered page" : "the HTML"}
           {d.noindex ? " · noindex (text withheld)" : ""}
         </p>
       );
   }
 }
 
+const ESCALATION: Record<string, string> = {
+  http_only: "HTTP only: the HTML already has the content",
+  cdp_escalated: "escalated to headless Chromium (raw CDP)",
+  cdp_skipped_disabled: "needs JavaScript, but rendering is off on this server",
+  cdp_failed: "escalated, but the render failed",
+};
+
+function FetchDetail({ d }: { d: Data }) {
+  if (d.ok === false) {
+    return <p className="stage-line">{str(d.message)}</p>;
+  }
+  const t = obj(d.timing);
+  const dir = obj(d.directives);
+  const xrt = list(dir.x_robots_tag).map(str);
+  const meta = list(dir.meta_robots).map(str);
+  const hops = list(d.redirects).map(obj);
+  const cdp = obj(d.cdp);
+  return (
+    <>
+      <p className="stage-line">
+        <code>HTTP {str(d.status)}</code> ·{" "}
+        {str(d.content_type) || "no content-type"} · {bytes(d.raw_bytes)} ·{" "}
+        <code>{str(d.class)}</code>
+      </p>
+      {hops.length ? (
+        <ol className="hop-list">
+          {hops.map((h, i) => (
+            <li key={i}>
+              <code>{str(h.status)}</code> → <code>{str(h.to)}</code>
+              {h.blocked ? (
+                <b className="no">
+                  {" "}
+                  refused: {str(h.blocked).replace(/_/g, " ")}
+                </b>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {d.status != null ? (
+        <dl className="timing">
+          {(
+            [
+              ["DNS", t.dns_ms],
+              ["TCP", t.tcp_ms],
+              ["TLS", t.tls_ms],
+              ["TTFB", t.ttfb_ms],
+              ["Total", t.total_ms],
+            ] as const
+          ).map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v == null ? "n/a" : ms(v)}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      <p className="stage-line">
+        Robots directives:{" "}
+        {xrt.length || meta.length ? (
+          <>
+            {xrt.map((x) => (
+              <code key={`h${x}`}>X-Robots-Tag: {x} </code>
+            ))}
+            {meta.map((m) => (
+              <code key={`m${m}`}>&lt;meta robots “{m}”&gt; </code>
+            ))}
+          </>
+        ) : (
+          "none"
+        )}
+        {dir.noindex ? <b className="no"> · noindex</b> : null}
+        {dir.nofollow ? <b className="no"> · nofollow</b> : null}
+      </p>
+      <p className="stage-line">
+        JS: <code>{str(d.escalation)}</code> (
+        {ESCALATION[str(d.escalation)] ?? ""})
+        {cdp.status ? (
+          <>
+            {" "}
+            · <code>{str(cdp.status)}</code> in {ms(cdp.render_ms)},{" "}
+            {bytes(cdp.bytes_downloaded)} downloaded,{" "}
+            {str(num(cdp.blocked_by_url) ?? 0)} requests blocked by URL,{" "}
+            {str(num(cdp.blocked_by_resource_type) ?? 0)} by type
+          </>
+        ) : null}
+        {cdp.message ? <> · {str(cdp.message)}</> : null}
+      </p>
+    </>
+  );
+}
+
 function Metrics({ run }: { run: Run }) {
-  const v = run.stages.validation ?? {};
   const f = run.stages.fetch ?? {};
   const fr = run.stages.frontier ?? {};
   const x = run.stages.extract ?? {};
-  const done = run.done ?? {};
-  const sample = Array.isArray(fr.sample)
-    ? (fr.sample as unknown[]).map(str)
-    : [];
+  const t = obj(f.timing);
+  const end = run.end?.data ?? {};
+  const sample = list(fr.sample).map(str);
+  const ratio = num(x.signal_ratio);
   const cells: [string, string][] = [
     ["HTTP", str(f.status)],
-    ["TTFB", `${str(f.ttfb_ms)} ms`],
-    ["Raw → text", `${bytes(f.raw_bytes)} → ${bytes(x.extracted_bytes)}`],
-    ["Links / traps", `${str(fr.unique_links)} / ${str(fr.trap_dropped)}`],
-    ["DRUM bucket", `${str(v.drum_bucket)} of ${str(v.drum_buckets)}`],
-    ["Total", `${str(done.elapsed_ms)} ms`],
+    ["TTFB", ms(t.ttfb_ms)],
+    ["Raw → text", `${bytes(x.raw_bytes)} → ${bytes(x.extracted_bytes)}`],
+    [
+      "Signal ratio",
+      ratio === undefined ? "–" : `${(ratio * 100).toFixed(1)}%`,
+    ],
+    ["Links / traps", `${str(fr.outgoing_links)} / ${str(fr.trap_dropped)}`],
+    ["DRUM bucket", `${str(fr.drum_bucket)} of ${str(fr.drum_buckets)}`],
+    ["Total", ms(end.elapsed_ms)],
   ];
   return (
     <>
@@ -629,8 +770,8 @@ function Metrics({ run }: { run: Run }) {
           <pre className="preview">
             {x.noindex
               ? "The page asks not to be indexed (noindex), so its text is not shown."
-              : str(x.text_preview) || "(no readable text)"}
-            {x.text_truncated ? "\n\n[… preview cut]" : ""}
+              : str(x.preview) || "(no readable text)"}
+            {x.preview_truncated ? "\n\n[… preview cut at 4 KB]" : ""}
           </pre>
         </TabsContent>
         <TabsContent value="links">
