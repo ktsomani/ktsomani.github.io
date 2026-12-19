@@ -1663,3 +1663,63 @@ main[data-paused="true"] .art-two > div {
     max-width: 560px;
   }
 }
+
+/* Crawl log: real lines from web-kernel's toscrape.com runs. */
+.log-section {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 50px;
+  align-items: center;
+  padding: 90px 7%;
+}
+.log-heading h2 {
+  margin: 18px 0 20px;
+}
+.log-heading > p:last-child {
+  max-width: 34ch;
+  line-height: 1.5;
+}
+.crawl-log {
+  margin: 0;
+  padding: 26px 28px;
+  list-style: none;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 14px;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 13.5px;
+  line-height: 1.45;
+  box-shadow: 10px 10px 0 #df482f;
+  display: grid;
+  gap: 14px;
+}
+.crawl-log li {
+  display: grid;
+  grid-template-columns: 3.4em 1fr;
+  column-gap: 14px;
+  row-gap: 2px;
+}
+.log-code {
+  grid-row: span 2;
+  align-self: start;
+  font-weight: 700;
+  padding: 1px 0;
+  border-radius: 5px;
+  text-align: center;
+  color: var(--ink);
+}
+.log-2xx { background: #8fd3a8; }
+.log-3xx { background: #f2c14e; }
+.log-4xx { background: #df482f; color: var(--paper); }
+.log-request { overflow-wrap: anywhere; }
+.log-note { opacity: 0.72; font-size: 12.5px; }
+@media (max-width: 1000px) {
+  .log-section {
+    grid-template-columns: 1fr;
+    gap: 30px;
+  }
+}
+@media (max-width: 700px) {
+  .log-section { padding: 70px 6%; }
+  .crawl-log { padding: 20px 18px; font-size: 12.5px; box-shadow: 6px 6px 0 #df482f; }
+}

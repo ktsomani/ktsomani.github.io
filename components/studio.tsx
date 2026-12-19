@@ -24,7 +24,7 @@ import {
   AccordionContent,
 } from "@/components/ui/accordion";
 import { Toaster } from "@/components/ui/sonner";
-import { Flower, Poster } from "./poster";
+import { Poster, WebGlyph } from "./poster";
 
 const GITHUB = "https://github.com/ktsomani";
 
@@ -42,6 +42,7 @@ const projects = [
       "Raw-CDP rendering cut downloaded bytes by 99.7% on its test site, text unchanged",
     ],
     poster: {
+      art: "queue" as const,
       variant: 2,
       ink: "#3345bb",
       second: "#df482f",
@@ -60,6 +61,7 @@ const projects = [
       "A real kill -9 failover test",
     ],
     poster: {
+      art: "cluster" as const,
       variant: 3,
       ink: "#b2579b",
       second: "#3345bb",
@@ -69,8 +71,18 @@ const projects = [
   },
 ];
 
+// Every line is a measured result from web-kernel's README (toscrape.com runs).
+const crawlLog: [string, string, string][] = [
+  ["404", "GET books.toscrape.com/robots.txt", "no robots.txt: allowed (RFC 9309)"],
+  ["200", "GET books.toscrape.com/", "OK_HTML · then 1 s before the next request"],
+  ["200", "GET quotes.toscrape.com/js/", "NEEDS_JS · 79 chars, rendered to 1,485"],
+  ["304", "GET books.toscrape.com/ (re-crawl)", "72 of 72 pages: Not Modified"],
+  ["200", "GET quotes.toscrape.com/ (re-crawl)", "no validators · SimHash: 39 of 39 unchanged"],
+];
+
 const nav = [
   ["Work", "work"],
+  ["Crawl log", "crawl-log"],
   ["How I work", "approach"],
   ["Questions", "questions"],
 ];
@@ -102,8 +114,8 @@ export default function Studio() {
         Skip to the work
       </a>
       <div className="top-strip">
-        <span>SYSTEMS & WEB-CRAWLING ENGINEER</span>
-        <span>RUST · TYPESCRIPT · MEASURED ON THE REAL WEB</span>
+        <span>GET / HTTP/1.1 · USER-AGENT: KTSOMANI/1.0</span>
+        <span>200 OK · ROBOTS.TXT HONORED · 1 REQ/S PER HOST</span>
       </div>
       <header>
         <a className="logo" href="#" aria-label="ktsomani home">
@@ -183,28 +195,31 @@ export default function Studio() {
         </div>
         <div
           className="hero-art"
-          aria-label="Two risograph-style posters about polite, measured crawling"
+          aria-label="Two risograph-style posters about polite web crawling"
         >
           <div className="hero-poster back">
             <Poster
-              variant={1}
+              art="graph"
               ink="#3345bb"
               second="#df482f"
               id="hero-back"
-              top="MEASURE"
-              bottom="IT ALL."
-              caption="KTSOMANI / EVERY NUMBER FROM A COMMAND I RAN"
-              label="Measure it all, a geometric print"
+              top="FOLLOW"
+              bottom="THE LINKS."
+              caption="KTSOMANI / A CRAWL PATH THROUGH THE LINK GRAPH"
+              label="Follow the links: a link graph with one crawl path picked out"
             />
           </div>
           <div className="hero-poster front">
             <Poster
+              art="web"
+              ink="#df482f"
+              second="#3345bb"
               id="hero-front"
               offset={6}
               top="BE NICE"
               bottom="TO HOSTS."
               caption="KTSOMANI / ONE REQUEST PER HOST PER SECOND"
-              label="Be nice to hosts, a floral print"
+              label="Be nice to hosts: a spider waiting politely on its web"
             />
           </div>
           <div className="round-stamp">
@@ -222,13 +237,13 @@ export default function Studio() {
           </span>
         </div>
         <div className="hero-caption">
-          <span>KARTIK SOMANI / SYSTEMS & WEB-CRAWLING ENGINEER</span>
+          <span>USER-AGENT: KTSOMANI/1.0 (+GITHUB.COM/KTSOMANI)</span>
           <span>
-            SCROLL FOR THE WORK <ArrowDown size={12} />
+            FOLLOW THE LINKS <ArrowDown size={12} />
           </span>
         </div>
       </section>
-      <div className="ticker" aria-label="Measure it. Break it. Write it down.">
+      <div className="ticker" aria-label="Fetch. Parse. Be polite.">
         <Button
           variant="unstyled"
           className="ticker-pause"
@@ -246,18 +261,18 @@ export default function Studio() {
         <div className="ticker-track" aria-hidden="true">
           {[0, 1].map((i) => (
             <div className="ticker-copy" key={i}>
-              <span>MEASURE IT.</span>
-              <Flower size={40} />
-              <span>BREAK IT.</span>
-              <Flower size={40} />
-              <span>WRITE IT DOWN.</span>
-              <Flower size={40} />
+              <span>FETCH.</span>
+              <WebGlyph size={40} />
+              <span>PARSE.</span>
+              <WebGlyph size={40} />
+              <span>BE POLITE.</span>
+              <WebGlyph size={40} />
             </div>
           ))}
         </div>
       </div>
       <section className="manifesto reveal" id="approach">
-        <span className="section-no">01 / HOW I WORK</span>
+        <span className="section-no">01 / GET /how-i-work · 200</span>
         <div>
           <h2>
             Life’s too short
@@ -273,7 +288,7 @@ export default function Studio() {
             numbers.
           </h2>
           <div className="manifesto-bottom">
-            <Flower color="#df482f" size={110} />
+            <WebGlyph color="#df482f" size={110} />
             <p>
               Every number in my READMEs comes from a command I ran, and the
               docs say where each design stops working. When a real crawl breaks
@@ -287,7 +302,7 @@ export default function Studio() {
       <section className="print-section" id="work">
         <div className="section-top reveal">
           <div>
-            <p className="section-no">02 / SELECTED WORK</p>
+            <p className="section-no">02 / GET /work · 200</p>
             <h2>
               The work
               <span>
@@ -348,9 +363,32 @@ export default function Studio() {
           ))}
         </div>
       </section>
+      <section className="log-section" id="crawl-log">
+        <div className="log-heading reveal">
+          <p className="section-no">03 / GET /crawl.log · 200</p>
+          <h2>
+            Straight from
+            <br />
+            the crawl log.
+          </h2>
+          <p>
+            Real lines from web-kernel’s two crawls of the toscrape.com
+            sandbox, a site built for crawler practice, on 18 Dec 2026.
+          </p>
+        </div>
+        <ol className="crawl-log reveal" aria-label="Excerpt of web-kernel's crawl log">
+          {crawlLog.map(([code, request, note]) => (
+            <li key={request}>
+              <span className={`log-code log-${code[0]}xx`}>{code}</span>
+              <span className="log-request">{request}</span>
+              <span className="log-note">{note}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
       <section className="process-section">
         <div className="process-header reveal">
-          <p className="section-no">03 / HOW A PROJECT GOES</p>
+          <p className="section-no">04 / GET /process · 200</p>
           <h2>
             Read the spec.
             <br />
@@ -364,7 +402,7 @@ export default function Studio() {
         <div className="process-steps">
           <article className="reveal">
             <div className="process-art art-one">
-              <Flower color="#df482f" size={190} />
+              <WebGlyph color="#df482f" size={190} />
             </div>
             <span>01 / READ THE SPEC</span>
             <h3>
@@ -404,7 +442,7 @@ export default function Studio() {
       </section>
       <section className="workshop-section reveal">
         <div className="workshop-heading">
-          <span className="section-no">04 / OPEN TO WORK</span>
+          <span className="section-no">05 / GET /hire-me · 200</span>
           <h2>
             Building
             <br />
@@ -427,7 +465,7 @@ export default function Studio() {
         <div className="workshop-art">
           <div className="workshop-ticket">
             <span>KTSOMANI / OPEN TO WORK</span>
-            <Flower size={130} color="#493264" />
+            <WebGlyph size={130} color="#493264" />
             <strong>
               READ
               <br />
@@ -451,13 +489,13 @@ export default function Studio() {
       </section>
       <section className="faq-section" id="questions">
         <div>
-          <p className="section-no">05 / GOOD QUESTIONS</p>
+          <p className="section-no">06 / GET /questions · 200</p>
           <h2>
             Good
             <br />
             questions.
           </h2>
-          <Flower size={85} color="#df482f" />
+          <WebGlyph size={85} color="#df482f" />
         </div>
         <Accordion className="faq">
           {[
@@ -492,9 +530,9 @@ export default function Studio() {
       <footer>
         <div className="footer-top">
           <p>
-            KEEP IT POLITE.
+            USER-AGENT: *
             <br />
-            KEEP IT MEASURED.
+            ALLOW: /
           </p>
           <a href={GITHUB} target="_blank" rel="noreferrer">
             See the code.
@@ -503,7 +541,7 @@ export default function Studio() {
         </div>
         <a className="footer-word" href="#">
           ktsomani
-          <Flower size={120} />
+          <WebGlyph size={120} />
         </a>
         <div className="footer-bottom">
           <span>© 2026 Kartik Somani</span>

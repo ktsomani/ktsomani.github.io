@@ -1,3 +1,5 @@
+import { CrawlerPoster, type CrawlerArt } from "./crawler-art";
+export { WebGlyph } from "./crawler-art";
 export function Flower({
   color = "currentColor",
   size = 100,
@@ -41,6 +43,7 @@ export function Poster({
   bottom,
   caption,
   label,
+  art,
 }: {
   variant?: number;
   ink?: string;
@@ -55,7 +58,24 @@ export function Poster({
   caption?: string;
   /** Replaces the accessible description. */
   label?: string;
+  /** Draw crawler-themed artwork instead of the original design. */
+  art?: CrawlerArt;
 }) {
+  if (art) {
+    return (
+      <CrawlerPoster
+        art={art}
+        ink={ink}
+        second={second}
+        offset={offset}
+        id={id}
+        top={top ?? ""}
+        bottom={bottom ?? ""}
+        caption={caption ?? ""}
+        label={label ?? `${top ?? ""} ${bottom ?? ""}`.trim()}
+      />
+    );
+  }
   return (
     <svg
       className="poster-art"
