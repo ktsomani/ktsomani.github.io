@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/accordion";
 import { Toaster } from "@/components/ui/sonner";
 import { Poster, WebGlyph } from "./poster";
+import { API_BASE, LiveInspector } from "./live-inspector";
 
 const GITHUB = "https://github.com/ktsomani";
 
@@ -192,6 +193,12 @@ export default function Studio() {
               <ArrowDown size={29} />
             </a>
           </div>
+          {API_BASE ? (
+            <a href="#inspector" className="hero-try">
+              <b>GET</b> /api/inspect · run the crawler live
+              <ArrowDown size={14} />
+            </a>
+          ) : null}
         </div>
         <div
           className="hero-art"
@@ -385,6 +392,7 @@ export default function Studio() {
             </li>
           ))}
         </ol>
+        {API_BASE ? <LiveInspector /> : null}
       </section>
       <section className="process-section">
         <div className="process-header reveal">

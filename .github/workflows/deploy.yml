@@ -29,6 +29,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm build
+        env:
+          # The Live Inspector renders only when this repository variable
+          # holds the inspect API's URL (e.g. https://<app>.fly.dev).
+          NEXT_PUBLIC_API_BASE: ${{ vars.INSPECT_API_BASE }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
