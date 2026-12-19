@@ -82,6 +82,7 @@ const crawlLog: [string, string, string][] = [
 ];
 
 const nav = [
+  ...(API_BASE ? [["Live demo", "inspector"]] : []),
   ["Work", "work"],
   ["Crawl log", "crawl-log"],
   ["How I work", "approach"],
@@ -278,6 +279,7 @@ export default function Studio() {
           ))}
         </div>
       </div>
+      {API_BASE ? <LiveInspector /> : null}
       <section className="manifesto reveal" id="approach">
         <span className="section-no">01 / GET /how-i-work · 200</span>
         <div>
@@ -371,11 +373,8 @@ export default function Studio() {
         </div>
       </section>
       <section className="log-section" id="crawl-log">
-        {API_BASE ? <LiveInspector /> : null}
         <div className="log-heading reveal">
-          <p className="section-no">
-            {API_BASE ? "03.1" : "03"} / GET /crawl.log · 200
-          </p>
+          <p className="section-no">03 / GET /crawl.log · 200</p>
           <h2>
             Straight from
             <br />

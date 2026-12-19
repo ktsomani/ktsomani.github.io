@@ -259,133 +259,150 @@ export function LiveInspector() {
   };
 
   return (
-    <div className="inspector" id="inspector">
-      <div className="inspector-head">
-        <div>
-          <p className="section-no">03 / GET /api/inspect · live</p>
-          <h3>Run it yourself.</h3>
-          <p>
-            Point web-kernel at one URL. Each stage streams back as it happens,
-            from a real server: robots.txt first, a signed request, then what
-            the frontier and extractor make of the page.
-          </p>
+    <section className="inspect-section" id="inspector">
+      <div className="inspector">
+        <div className="inspector-grid">
+          <div className="inspector-side">
+            <div className="inspector-head">
+              <div>
+                <p className="section-no">00 / GET /api/inspect · live</p>
+                <h3>Run it yourself.</h3>
+                <p>
+                  Point web-kernel at one URL. Each stage streams back as it
+                  happens, from a real server: robots.txt first, a signed
+                  request, then what the frontier and extractor make of the
+                  page.
+                </p>
+              </div>
+              <span className={`api-status api-${health.state}`} role="status">
+                <i aria-hidden="true" />
+                {health.state === "checking"
+                  ? "checking API"
+                  : health.state === "online"
+                    ? `API online${health.cdp === undefined ? "" : health.cdp ? " · CDP on" : " · CDP off"}`
+                    : "API offline"}
+              </span>
+            </div>
+
+            <form className="request-bar" onSubmit={onSubmit}>
+              <span className="method" aria-hidden="true">
+                GET
+              </span>
+              <label className="sr-only" htmlFor="inspect-url">
+                URL to inspect
+              </label>
+              <input
+                id="inspect-url"
+                type="text"
+                inputMode="url"
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="https://example.com/"
+              />
+              <button type="submit" className="button">
+                {run?.running ? "Inspecting…" : "Inspect"}
+              </button>
+            </form>
+
+            <div className="presets" aria-label="Try one of these">
+              {PRESETS.map((p) => (
+                <button
+                  key={p.url}
+                  type="button"
+                  className={`preset${p.note === "SSRF test" ? " preset-alert" : ""}`}
+                  onClick={() => {
+                    setInput(p.url);
+                    void inspect(p.url);
+                  }}
+                >
+                  {p.label} <span>{p.note}</span>
+                </button>
+              ))}
+            </div>
+
+            {run ? <Outcome run={run} /> : null}
+          </div>
+
+          <div className="inspector-main" aria-live="polite">
+            <p className="timeline-head">
+              <span>Stages</span>
+              <span>{run ? run.target : "Pick a preset or enter a URL."}</span>
+            </p>
+            <Timeline run={run} />
+          </div>
         </div>
-        <span className={`api-status api-${health.state}`} role="status">
-          <i aria-hidden="true" />
-          {health.state === "checking"
-            ? "checking API"
-            : health.state === "online"
-              ? `API online${health.cdp === undefined ? "" : health.cdp ? " · CDP on" : " · CDP off"}`
-              : "API offline"}
-        </span>
+
+        {run?.end?.kind === "done" && str(run.end.data.outcome) === "ok" ? (
+          <Metrics run={run} />
+        ) : null}
       </div>
-
-      <form className="request-bar" onSubmit={onSubmit}>
-        <span className="method" aria-hidden="true">
-          GET
-        </span>
-        <label className="sr-only" htmlFor="inspect-url">
-          URL to inspect
-        </label>
-        <input
-          id="inspect-url"
-          type="text"
-          inputMode="url"
-          autoComplete="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="https://example.com/"
-        />
-        <button type="submit" className="button">
-          {run?.running ? "Inspecting…" : "Inspect"}
-        </button>
-      </form>
-
-      <div className="presets" aria-label="Try one of these">
-        {PRESETS.map((p) => (
-          <button
-            key={p.url}
-            type="button"
-            className={`preset${p.note === "SSRF test" ? " preset-alert" : ""}`}
-            onClick={() => {
-              setInput(p.url);
-              void inspect(p.url);
-            }}
-          >
-            {p.label} <span>{p.note}</span>
-          </button>
-        ))}
-      </div>
-
-      {run ? (
-        <RunView run={run} />
-      ) : (
-        <p className="inspector-empty">Pick a preset or enter a URL.</p>
-      )}
-    </div>
+    </section>
   );
 }
 
-function RunView({ run }: { run: Run }) {
-  const { stages, end, failure } = run;
-  const received = STAGES.filter(([s]) => stages[s]).length;
-  const finished = Boolean(end || failure);
-  const cached = end?.data.cached === true;
-
+/** Failure, polite stop / SSRF callout and cache note: the left column. */
+function Outcome({ run }: { run: Run }) {
+  const cached = run.end?.data.cached === true;
   return (
-    <div className="inspect-run" aria-live="polite">
-      {failure ? <FailureNote failure={failure} /> : null}
+    <div className="inspect-outcome">
+      {run.failure ? <FailureNote failure={run.failure} /> : null}
       <Callout run={run} />
       {cached ? (
         <p className="cache-note">
           Replayed from the server’s 5-minute cache (inspected{" "}
-          {str(end?.data.cache_age_s)} s ago); the site was not contacted again.
+          {str(run.end?.data.cache_age_s)} s ago); the site was not contacted
+          again.
         </p>
       ) : null}
-
-      <ol className="timeline">
-        {STAGES.map(([key, label], i) => {
-          const d = stages[key];
-          let state = "pending";
-          if (d) state = d.ok === false ? "fail" : "ok";
-          else if (run.running && i === received) state = "running";
-          else if (finished) state = "skipped";
-          return (
-            <li key={key} className={`stage stage-${state}`}>
-              <span className="stage-dot" aria-hidden="true" />
-              <div className="stage-body">
-                <div className="stage-top">
-                  <span className="stage-name">{label}</span>
-                  {d ? (
-                    <span
-                      className="ms"
-                      title={`${d.elapsed_ms} ms since the request`}
-                    >
-                      {d.stage_ms} ms
-                    </span>
-                  ) : (
-                    <span className="ms ms-muted">
-                      {state === "running"
-                        ? "…"
-                        : state === "skipped"
-                          ? "not run"
-                          : ""}
-                    </span>
-                  )}
-                </div>
-                {d ? <StageDetail stage={key} d={d} /> : null}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-
-      {end?.kind === "done" && str(end.data.outcome) === "ok" ? (
-        <Metrics run={run} />
-      ) : null}
     </div>
+  );
+}
+
+/** The six stages; all pending until a run starts. */
+function Timeline({ run }: { run: Run | null }) {
+  const stages = run?.stages ?? {};
+  const received = STAGES.filter(([s]) => stages[s]).length;
+  const finished = Boolean(run?.end || run?.failure);
+  return (
+    <ol className="timeline">
+      {STAGES.map(([key, label], i) => {
+        const d = stages[key];
+        let state = "pending";
+        if (d) state = d.ok === false ? "fail" : "ok";
+        else if (run?.running && i === received) state = "running";
+        else if (finished) state = "skipped";
+        return (
+          <li key={key} className={`stage stage-${state}`}>
+            <span className="stage-dot" aria-hidden="true" />
+            <div className="stage-body">
+              <div className="stage-top">
+                <span className="stage-name">{label}</span>
+                {d ? (
+                  <span
+                    className="ms"
+                    title={`${d.elapsed_ms} ms since the request`}
+                  >
+                    {d.stage_ms} ms
+                  </span>
+                ) : (
+                  <span className="ms ms-muted">
+                    {state === "running"
+                      ? "…"
+                      : state === "skipped"
+                        ? "not run"
+                        : ""}
+                  </span>
+                )}
+              </div>
+              {d ? <StageDetail stage={key} d={d} /> : null}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
